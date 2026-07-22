@@ -48,7 +48,7 @@ button.Parent = frame
 local corner2 = Instance.new("UICorner")
 corner2.Parent = button
 
--- Função para ligar/desligar o Aimbot (usada no botão e na tecla G)
+-- Função para ligar/desligar o Aimbot (usada no botão e na tecla Z)
 local function ToggleAimbot()
 	AimEnabled = not AimEnabled
 
@@ -99,7 +99,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 
 	-- Tecla G para ligar/desligar
-	if input.KeyCode == Enum.KeyCode.G then
+	if input.KeyCode == Enum.KeyCode.Z then
 		ToggleAimbot()
 	end
 end)
