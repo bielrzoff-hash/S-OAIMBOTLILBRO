@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
+local mouse = LocalPlayer:GetMouse()
 
 ----------------------------------------------------
 -- CONFIG
@@ -47,8 +48,8 @@ button.Parent = frame
 local corner2 = Instance.new("UICorner")
 corner2.Parent = button
 
-button.MouseButton1Click:Connect(function()
-
+-- Função para ligar/desligar o Aimbot (usada no botão e na tecla G)
+local function ToggleAimbot()
 	AimEnabled = not AimEnabled
 
 	if AimEnabled then
@@ -58,118 +59,19 @@ button.MouseButton1Click:Connect(function()
 		button.Text = "Aimbot: Off"
 		button.BackgroundColor3 = Color3.fromRGB(170,70,70)
 	end
-
-end)
-
-----------------------------------------------------
--- INPUT
-----------------------------------------------------
-
-UserInputService.InputBegan:Connect(function(input, processed)
-
-	if processed then return end
-
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		HoldingRightMouse = true
-	end
-
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		HoldingRightMouse = false
-	end
-
-end)
-
-----------------------------------------------------
--- PROCURA ALVO
-----------------------------------------------------
-
-local function GetClosestTarget()
-
-	local MousePos = UserInputService:GetMouseLocation()
-
-	local ClosestPlayer = nil
-	local ClosestDistance = MaxFOV
-
-	for _,Player in ipairs(Players:GetPlayers()) do
-
-		if Player ~= LocalPlayer
-			and Player.Character
-			and Player.Character:FindFirstChild("Humanoid")
-			and Player.Character.Humanoid.Health > 0
-			and Player.Character:FindFirstChild("Head") then
-
-			local ScreenPos, Visible =
-				Camera:WorldToViewportPoint(Player.Character.Head.Position)
-
-			if Visible then
-
-				local Distance = (
-					Vector2.new(ScreenPos.X,ScreenPos.Y)
-					- MousePos
-				).Magnitude
-
-				if Distance < ClosestDistance then
-
-					ClosestDistance = Distance
-					ClosestPlayer = Player
-
-				end
-
-			end
-
-		end
-
-	end
-
-	return ClosestPlayer
-
 end
 
-----------------------------------------------------
--- AIM ASSIST
-----------------------------------------------------
-
-RunService.RenderStepped:Connect(function()
-
-	if not AimEnabled then
-		return
-	end
-
-	if not HoldingRightMouse then
-		return
-	end
-
-	local Target = GetClosestTarget()
-
-	if Target
-		and Target.Character
-		and Target.Character:FindFirstChild("Head") then
-
-		Camera.CFrame = CFrame.lookAt(
-			Camera.CFrame.Position,
-			Target.Character.Head.Position
-		)
-
-	end
-
-end)
+button.MouseButton1Click:Connect(ToggleAimbot)
 
 ----------------------------------------------------
 -- CÍRCULO DO CURSOR
 ----------------------------------------------------
 
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-
-local IndicatorActive = false -- controle pelo seu sistema
+local IndicatorActive = false
 
 local Circle = Instance.new("Frame")
 Circle.Name = "CursorCircle"
-Circle.Size = UDim2.fromOffset(180,180) -- tamanho do círculo
+Circle.Size = UDim2.fromOffset(MaxFOV, MaxFOV) 
 Circle.AnchorPoint = Vector2.new(0.5,0.5)
 Circle.BackgroundTransparency = 1
 Circle.Parent = gui
@@ -183,12 +85,72 @@ local Corner = Instance.new("UICorner")
 Corner.CornerRadius = UDim.new(1,0)
 Corner.Parent = Circle
 
+----------------------------------------------------
+-- INPUT (MOUSE E TECLADO)
+----------------------------------------------------
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+
+	-- Botão direito do mouse
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		HoldingRightMouse = true
+		IndicatorActive = true
+	end
+
+	-- Tecla G para ligar/desligar
+	if input.KeyCode == Enum.KeyCode.G then
+		ToggleAimbot()
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		HoldingRightMouse = false
+		IndicatorActive = false
+	end
+end)
+
+----------------------------------------------------
+-- PROCURA ALVO
+----------------------------------------------------
+
+local function GetClosestTarget()
+	local MousePos = UserInputService:GetMouseLocation()
+	local ClosestPlayer = nil
+	local ClosestDistance = MaxFOV
+
+	for _,Player in ipairs(Players:GetPlayers()) do
+		if Player ~= LocalPlayer
+			and Player.Character
+			and Player.Character:FindFirstChild("Humanoid")
+			and Player.Character.Humanoid.Health > 0
+			and Player.Character:FindFirstChild("Head") then
+
+			local ScreenPos, Visible = Camera:WorldToViewportPoint(Player.Character.Head.Position)
+
+			if Visible then
+				local Distance = (Vector2.new(ScreenPos.X,ScreenPos.Y) - MousePos).Magnitude
+
+				if Distance < ClosestDistance then
+					ClosestDistance = Distance
+					ClosestPlayer = Player
+				end
+			end
+		end
+	end
+
+	return ClosestPlayer
+end
+
+----------------------------------------------------
+-- RENDER (AIM ASSIST & CÍRCULO)
+----------------------------------------------------
+
 RunService.RenderStepped:Connect(function()
-
-	-- Esconde o círculo quando o aimbot estiver desligado
+	-- Atualiza o Círculo visual
 	Circle.Visible = AimEnabled
-
-	-- Se estiver desligado, não faz mais nada
+	
 	if not AimEnabled then
 		return
 	end
@@ -201,72 +163,18 @@ RunService.RenderStepped:Connect(function()
 	else
 		Stroke.Color = Color3.fromRGB(255,0,0)
 	end
-end)
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
+	-- Executa o Aimbot se estiver segurando o botão direito
+	if not HoldingRightMouse then
+		return
+	end
 
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		IndicatorActive = true
+	local Target = GetClosestTarget()
+
+	if Target and Target.Character and Target.Character:FindFirstChild("Head") then
+		Camera.CFrame = CFrame.lookAt(
+			Camera.CFrame.Position,
+			Target.Character.Head.Position
+		)
 	end
 end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		IndicatorActive = false
-	end
-end)
-
-local UIS = game:GetService("UserInputService")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local localPlayer = Players.LocalPlayer
-local mouse = localPlayer:GetMouse()
-
-local targetLock = false
-local lockedPlayer = nil
-
-local function getClosestPlayer()
-    local closestPlayer = nil
-    local shortestDistance = math.huge
-
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-            local character = player.Character
-            local torso = character:FindFirstChild("HumanoidRootPart")
-            local screenPos = workspace.CurrentCamera:WorldToScreenPoint(torso.Position)
-            local mousePos = Vector2.new(mouse.X, mouse.Y)
-            local distance = (mousePos - Vector2.new(screenPos.X, screenPos.Y)).Magnitude
-
-            if distance < shortestDistance then
-                shortestDistance = distance
-                closestPlayer = player
-            end
-        end
-    end
-
-    return closestPlayer
-end
-
-local function lockOntoPlayer()
-    local closestPlayer = getClosestPlayer()
-
-    if closestPlayer and closestPlayer.Character then
-        local torso = closestPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if torso then
-            mouse.TargetFilter = torso
-            lockedPlayer = closestPlayer
-            targetLock = true
-        end
-    end
-end
-
-
-local function updateLock()
-    if lockedPlayer and lockedPlayer.Character then
-        local torso = lockedPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if torso then
-            workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, torso.Position)
-        end
-    end
-end
